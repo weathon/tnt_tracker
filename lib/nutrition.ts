@@ -1,10 +1,10 @@
 import type {FoodEntry} from "./types";
 
 const recorded=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value);
-type Nutrient="proteinG"|"carbsG"|"fatG"|"sodiumMg";
+type Nutrient="proteinG"|"carbsG"|"fatG"|"sodiumMg"|"potassiumMg";
 
 function nutrient(entry:FoodEntry,key:Nutrient):number|undefined{
- const total=key==="sodiumMg"?entry.sodiumMg:entry.macros?.[key];
+ const total=key==="sodiumMg"?entry.sodiumMg:key==="potassiumMg"?entry.potassiumMg:entry.macros?.[key];
  if(recorded(total))return total;
  const values=entry.items?.map(item=>item[key]);
  // Use item details only when all items have that nutrient recorded.
@@ -29,5 +29,6 @@ export function dailyNutrition(foods:readonly FoodEntry[]){
    const sodium=nutrient(food,"sodiumMg");
    return sodium==null?undefined:sodium/400;
   }),
+  potassiumMg:sum(food=>nutrient(food,"potassiumMg")),
  };
 }

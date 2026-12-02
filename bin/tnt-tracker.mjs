@@ -11,7 +11,7 @@ function options(args){const out={};for(let i=0;i<args.length;i++){const key=arg
 const opt=options(argv);
 const one=(name,fallback)=>opt[name]?.at(-1)??fallback;
 const required=name=>{const value=one(name);if(value==null)throw new Error(`Missing --${name}`);return value};
-const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const today=(dayStartTime="05:00")=>{const d=new Date();const [h,m]=dayStartTime.split(":").map(Number);const shifted=new Date(d.getFullYear(),d.getMonth(),d.getDate());if(Number.isFinite(h)&&Number.isFinite(m)&&d.getHours()*60+d.getMinutes()<h*60+m)shifted.setDate(shifted.getDate()-1);return `${shifted.getFullYear()}-${String(shifted.getMonth()+1).padStart(2,"0")}-${String(shifted.getDate()).padStart(2,"0")}`};
 const now=()=>{const d=new Date();return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
 const jsonHeaders={"Content-Type":"application/json"};
 
@@ -36,9 +36,11 @@ All successful commands print JSON. Dates and times default to local now.`)}
 
 async function main(){
  if(!command||command==="help"||command==="--help"){help();return}
- const date=one("date",today());
  if(command==="state")return call("/api/state");
- if(command==="day"&&action==="show"){const state=await call("/api/state");return {date,day:state.days?.[date]??null}}
+ const explicitDate=one("date");
+ const stateForDefault=explicitDate?null:await call("/api/state");
+ const date=explicitDate??today(stateForDefault?.dayStartTime??"05:00");
+ if(command==="day"&&action==="show"){const state=stateForDefault??await call("/api/state");return {date,day:state.days?.[date]??null}}
  if(command==="burn"&&action==="set"){const burn=required("kcal");return send("/api/day","PUT",{date,trackerBurn:burn==="none"?null:Number(burn)})}
  if(command==="food"&&action==="add"){const form=new FormData();form.set("date",date);form.set("time",one("time",now()));form.set("text",one("text",""));for(const file of opt.image??[]){const type=mime(file);if(!type)throw new Error(`Unsupported image extension: ${file}`);form.append("images",new Blob([await readFile(file)],{type}),path.basename(file))}return call("/api/food",{method:"POST",body:form})}
  if(command==="food"&&action==="delete")return send("/api/food","DELETE",{date,id:required("id")});

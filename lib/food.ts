@@ -5,22 +5,22 @@ export const foodEstimateSchema=z.object({
   name:z.string().trim().min(1),
   amount:z.string().trim().min(1),
   price:z.number().finite().nonnegative().nullable().optional(),
-  items:z.array(z.object({name:z.string().trim().min(1),price:z.number().finite().nonnegative().nullable().optional(),grams:z.number().finite().nonnegative(),kcal_per_100g:z.number().finite().nonnegative(),kcal:z.number().finite().nonnegative(),protein_g:z.number().finite().nonnegative(),carbs_g:z.number().finite().nonnegative(),fat_g:z.number().finite().nonnegative(),sodium_mg:z.number().finite().nonnegative(),confidence:z.enum(["high","medium","low"])})).min(1),
+  items:z.array(z.object({name:z.string().trim().min(1),price:z.number().finite().nonnegative().nullable().optional(),grams:z.number().finite().nonnegative(),kcal_per_100g:z.number().finite().nonnegative(),kcal:z.number().finite().nonnegative(),protein_g:z.number().finite().nonnegative(),carbs_g:z.number().finite().nonnegative(),fat_g:z.number().finite().nonnegative(),sodium_mg:z.number().finite().nonnegative(),potassium_mg:z.number().finite().nonnegative().default(0),confidence:z.enum(["high","medium","low"])})).min(1),
 });
 
 export type FoodEstimate=z.infer<typeof foodEstimateSchema>;
 export function foodEstimateEnergy(estimate:FoodEstimate){return estimate.items.reduce((total,item)=>total+item.kcal,0)}
 // Only these fields may be changed by a food-analysis follow-up.
 export function foodEstimateFields(estimate:FoodEstimate){
- const nutrients=estimate.items.reduce((sum,item)=>({proteinG:sum.proteinG+item.protein_g,carbsG:sum.carbsG+item.carbs_g,fatG:sum.fatG+item.fat_g,sodiumMg:sum.sodiumMg+item.sodium_mg}),{proteinG:0,carbsG:0,fatG:0,sodiumMg:0});
+ const nutrients=estimate.items.reduce((sum,item)=>({proteinG:sum.proteinG+item.protein_g,carbsG:sum.carbsG+item.carbs_g,fatG:sum.fatG+item.fat_g,sodiumMg:sum.sodiumMg+item.sodium_mg,potassiumMg:sum.potassiumMg+item.potassium_mg}),{proteinG:0,carbsG:0,fatG:0,sodiumMg:0,potassiumMg:0});
  return {
   name:estimate.name,amount:estimate.amount,energy:foodEstimateEnergy(estimate),
   price:estimate.price??undefined,
-  items:estimate.items.map(item=>({name:item.name,price:item.price??undefined,grams:item.grams,kcalPer100g:item.kcal_per_100g,energy:item.kcal,proteinG:item.protein_g,carbsG:item.carbs_g,fatG:item.fat_g,sodiumMg:item.sodium_mg,confidence:item.confidence})),
+  items:estimate.items.map(item=>({name:item.name,price:item.price??undefined,grams:item.grams,kcalPer100g:item.kcal_per_100g,energy:item.kcal,proteinG:item.protein_g,carbsG:item.carbs_g,fatG:item.fat_g,sodiumMg:item.sodium_mg,potassiumMg:item.potassium_mg,confidence:item.confidence})),
   // An updated ingredient estimate invalidates any legacy model-supplied range.
   energyRange:undefined,
   macros:{proteinG:nutrients.proteinG,carbsG:nutrients.carbsG,fatG:nutrients.fatG},
-  sodiumMg:nutrients.sodiumMg,saltG:nutrients.sodiumMg/400,
+  sodiumMg:nutrients.sodiumMg,saltG:nutrients.sodiumMg/400,potassiumMg:nutrients.potassiumMg,
  };
 }
 // A two-model entry keeps only the first model's items; its totals average
@@ -31,8 +31,8 @@ export function foodModelBreakdowns(entry:FoodEntry){
  const saved=JSON.parse(entry.analysis.response);
  if(!Array.isArray(saved)||saved.length!==2)return undefined;
  const original=saved.map((analysis:{model:string;response:unknown})=>{
-  const {items,energy,macros,sodiumMg,saltG}=foodEstimateFields(foodEstimateSchema.parse(analysis.response));
-  return {model:analysis.model,items,energy,macros,sodiumMg,saltG};
+  const {items,energy,macros,sodiumMg,saltG,potassiumMg}=foodEstimateFields(foodEstimateSchema.parse(analysis.response));
+  return {model:analysis.model,items,energy,macros,sodiumMg,saltG,potassiumMg};
  });
  const factor=entry.items.reduce((sum,item)=>sum+item.energy,0)/original[0].energy;
  if(!(Number.isFinite(factor)&&entry.items.length===original[0].items.length&&entry.items.every((item,index)=>{
@@ -42,8 +42,8 @@ export function foodModelBreakdowns(entry:FoodEntry){
  return original.map(breakdown=>({
   model:breakdown.model,energy:breakdown.energy*factor,
   macros:{proteinG:breakdown.macros.proteinG*factor,carbsG:breakdown.macros.carbsG*factor,fatG:breakdown.macros.fatG*factor},
-  sodiumMg:breakdown.sodiumMg*factor,saltG:breakdown.saltG*factor,
-  items:breakdown.items.map(item=>({...item,grams:item.grams*factor,energy:item.energy*factor,price:item.price==null?undefined:item.price*factor,proteinG:item.proteinG*factor,carbsG:item.carbsG*factor,fatG:item.fatG*factor,sodiumMg:item.sodiumMg*factor})),
+  sodiumMg:breakdown.sodiumMg*factor,saltG:breakdown.saltG*factor,potassiumMg:breakdown.potassiumMg*factor,
+  items:breakdown.items.map(item=>({...item,grams:item.grams*factor,energy:item.energy*factor,price:item.price==null?undefined:item.price*factor,proteinG:item.proteinG*factor,carbsG:item.carbsG*factor,fatG:item.fatG*factor,sodiumMg:item.sodiumMg*factor,potassiumMg:item.potassiumMg*factor})),
  }));
 }
 export function foodPriceFromText(text:string){
@@ -64,9 +64,9 @@ export function splitFoodEntry(entry: FoodEntry, newId: string): [FoodEntry, Foo
   const first:FoodEntry={
     ...entry,amount:halfAmount(entry.amount),energy:entry.energy/2,price:half(entry.price),
     macros:entry.macros&&{proteinG:entry.macros.proteinG/2,carbsG:entry.macros.carbsG/2,fatG:entry.macros.fatG/2},
-    sodiumMg:half(entry.sodiumMg),saltG:half(entry.saltG),
+    sodiumMg:half(entry.sodiumMg),saltG:half(entry.saltG),potassiumMg:half(entry.potassiumMg),
     energyRange:entry.energyRange&&[entry.energyRange[0]/2,entry.energyRange[1]/2],
-    items:entry.items?.map(item=>({...item,grams:item.grams/2,energy:item.energy/2,price:half(item.price),proteinG:half(item.proteinG),carbsG:half(item.carbsG),fatG:half(item.fatG),sodiumMg:half(item.sodiumMg)})),
+    items:entry.items?.map(item=>({...item,grams:item.grams/2,energy:item.energy/2,price:half(item.price),proteinG:half(item.proteinG),carbsG:half(item.carbsG),fatG:half(item.fatG),sodiumMg:half(item.sodiumMg),potassiumMg:half(item.potassiumMg)})),
   };
   return [first,{...structuredClone(first),id:newId}];
 }

@@ -34,8 +34,8 @@ export async function analyzeFood(text:string,images:FoodImage[]){
  const response=await structuredFoodResponse("food_analysis",foodAnalysisJsonSchema,[{role:"user",content:[
   {type:"text",text:foodAnalysisPrompt(text,foodAnalysisJsonSchema)},...imageContent(images),
  ]}],value=>initialAnalysisSchema.parse(value));
- const {energy,macros,sodiumMg,saltG}=foodEstimateFields(response.result);
- return {result:response.result,raw:response.raw,energy,macros,sodiumMg,saltG};
+ const {energy,macros,sodiumMg,saltG,potassiumMg}=foodEstimateFields(response.result);
+ return {result:response.result,raw:response.raw,energy,macros,sodiumMg,saltG,potassiumMg};
 }
 
 export function foodFollowUpMessages(entry:FoodEntry,question:string,newImages:FoodImage[]=[]):Message[]{

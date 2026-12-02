@@ -8,7 +8,15 @@ const initial: State = { days:{} };
 let queue = Promise.resolve();
 export const blankDay = (): Day => ({foods:[],trackerBurn:null});
 export function normalizeState(value:Partial<State>):State {
- const days=Object.fromEntries(Object.entries(value.days??{}).map(([date,day])=>[date,{...day,foods:day.foods??[],trackerBurn:day.trackerBurn??null}]));
+ const days=Object.fromEntries(Object.entries(value.days??{}).map(([date,day])=>[date,{
+  ...day,
+  foods:(day.foods??[]).map(food=>({
+   ...food,
+   potassiumMg:food.potassiumMg??0,
+   ...(food.items?{items:food.items.map(item=>({...item,potassiumMg:item.potassiumMg??0}))}:{}),
+  })),
+  trackerBurn:day.trackerBurn??null,
+ }]));
  return {...value,days};
 }
 const hasBlobStorage=()=>Boolean(process.env.BLOB_READ_WRITE_TOKEN||(process.env.VERCEL_OIDC_TOKEN&&process.env.BLOB_STORE_ID));

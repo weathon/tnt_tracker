@@ -1,5 +1,15 @@
 import type { Day } from "./types";
+export const DEFAULT_DAY_START_TIME = "05:00";
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+// Compute the tracker day key using a custom day-start cutoff (default 05:00).
+export function logicalDayKey(d: Date, dayStartTime = DEFAULT_DAY_START_TIME): string {
+  const [hours, minutes] = dayStartTime.split(":").map(Number);
+  const shifted = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (Number.isFinite(hours) && Number.isFinite(minutes) && d.getHours() * 60 + d.getMinutes() < hours * 60 + minutes) {
+    shifted.setDate(shifted.getDate() - 1);
+  }
+  return dayKey(shifted);
+}
 // Burned is the total-calories number the user copies from their tracker.
 export const dayEnergy = (d?: Day) => {
   const intake = d?.foods.reduce((s,x)=>s+x.energy,0) ?? 0;

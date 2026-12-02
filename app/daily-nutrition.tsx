@@ -10,6 +10,7 @@ export default function DailyNutrition({date,foods}:{date:string,foods:readonly 
   {label:"Fat",unit:"g",digits:1,...totals.fatG},
   {label:"Sodium",unit:"mg",digits:0,...totals.sodiumMg},
   {label:"Salt",unit:"g",digits:1,...totals.saltG},
+  {label:"Potassium",unit:"mg",digits:0,...totals.potassiumMg},
  ];
  const incomplete=metrics.some(metric=>metric.count<totals.entries);
  return <section className="card dailyNutrition" aria-label="Daily nutrition">

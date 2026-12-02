@@ -16,11 +16,12 @@ const food=z.object({
  amount:z.string(),
  energy:z.number().finite(),
  price:z.number().finite().nonnegative().optional(),
- items:z.array(z.object({name:z.string(),grams:z.number().finite().nonnegative(),kcalPer100g:z.number().finite().nonnegative(),energy:z.number().finite().nonnegative(),price:z.number().finite().nonnegative().optional(),proteinG:z.number().finite().nonnegative().optional(),carbsG:z.number().finite().nonnegative().optional(),fatG:z.number().finite().nonnegative().optional(),sodiumMg:z.number().finite().nonnegative().optional(),confidence:z.enum(["high","medium","low"])}).strict()).optional(),
+ items:z.array(z.object({name:z.string(),grams:z.number().finite().nonnegative(),kcalPer100g:z.number().finite().nonnegative(),energy:z.number().finite().nonnegative(),price:z.number().finite().nonnegative().optional(),proteinG:z.number().finite().nonnegative().optional(),carbsG:z.number().finite().nonnegative().optional(),fatG:z.number().finite().nonnegative().optional(),sodiumMg:z.number().finite().nonnegative().optional(),potassiumMg:z.number().finite().nonnegative().optional(),confidence:z.enum(["high","medium","low"])}).strict()).optional(),
  energyRange:z.tuple([z.number().finite().nonnegative(),z.number().finite().nonnegative()]).optional(),
  macros:z.object({proteinG:z.number().finite().nonnegative(),carbsG:z.number().finite().nonnegative(),fatG:z.number().finite().nonnegative()}).strict().optional(),
  sodiumMg:z.number().finite().nonnegative().optional(),
  saltG:z.number().finite().nonnegative().optional(),
+ potassiumMg:z.number().finite().nonnegative().optional(),
  time:time.optional(),
  sourceText:z.string().optional(),
  images:foodImagesSchema.optional(),
@@ -40,6 +41,7 @@ const day=z.looseObject({
 
 export const backupStateSchema=z.looseObject({
  days:z.record(dateKey,day),
+ dayStartTime:time.optional(),
  appliedMutationIds:z.array(z.string().min(1)).optional(),
 });
 
