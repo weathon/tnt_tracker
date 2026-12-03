@@ -20,12 +20,15 @@ type BusyActions=ReadonlySet<string>;
 type RunAction=(name:string,action:()=>Promise<unknown>)=>void;
 const C4_TNT_FACTOR=1.34;
 const KCAL_TO_JOULES=4184;
-const JOULES_PER_TOKEN=4000/7000; // 4 kW ÷ 7,000 tokens/s = 4/7 J per token, measured on 4×MI350X running DeepSeek V4.1 1017
-const KCAL_TO_KTOKENS=KCAL_TO_JOULES/JOULES_PER_TOKEN/1000;
+const JOULES_PER_OUTPUT_TOKEN=3.836; // PowerX measured energy running Kimi K3.1 Pro: 3.836 J/output token
+const KCAL_TO_M_OUTPUT_TOKENS=KCAL_TO_JOULES/JOULES_PER_OUTPUT_TOKEN/1_000_000;
+const MONTHLY_M_OUTPUT_TOKENS=6;
+const DAYS_PER_MONTH=30;
+const formatProductivityTime=(mTokens:number,signed=false)=>{const sign=signed&&mTokens>=0?"+":mTokens<0?"-":"";const days=Math.abs(mTokens)/MONTHLY_M_OUTPUT_TOKENS*DAYS_PER_MONTH;if(days>=365)return `${sign}${(days/365).toLocaleString(undefined,{maximumFractionDigits:1})} yr productivity`;if(days>=DAYS_PER_MONTH)return `${sign}${(days/DAYS_PER_MONTH).toLocaleString(undefined,{maximumFractionDigits:1})} mo productivity`;if(days===0||days>=1)return `${sign}${days.toLocaleString(undefined,{maximumFractionDigits:1})} d productivity`;return `${sign}${(days*24).toLocaleString(undefined,{maximumFractionDigits:1})} h productivity`};
 const nutritionNumber=(value:number)=>value.toLocaleString(undefined,{maximumFractionDigits:2});
 const money=(value:number)=>new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(value);
 const fmt=(n:number|null,signed=false,mode:UnitMode="tnt")=>{if(n==null)return "—";const prefix=signed&&n>=0?"+":"";if(mode==="kcal")return `${prefix}${Math.round(n).toLocaleString()} kcal`;const tnt=Math.round(n).toLocaleString();const c4=Math.round(n/C4_TNT_FACTOR).toLocaleString();return `${prefix}${tnt} g TNT\n${prefix}${c4} g C4`};
-const summaryFmt=(n:number|null,signed=false,mode:UnitMode="tnt")=>n==null?"—":`${fmt(n,signed,mode)}\n${signed&&n>=0?"+":""}${Math.round(n*KCAL_TO_KTOKENS).toLocaleString()} k tokens`;
+const summaryFmt=(n:number|null,signed=false,mode:UnitMode="tnt")=>{if(n==null)return "—";const mTokens=n*KCAL_TO_M_OUTPUT_TOKENS;return `${fmt(n,signed,mode)}\n${signed&&n>=0?"+":""}${mTokens.toLocaleString(undefined,{maximumFractionDigits:2})} M output tokens\n${formatProductivityTime(mTokens,signed)}`};
 const dateFromKey=(key:string)=>new Date(key+"T12:00:00");
 const adjacentDate=(key:string,offset:number)=>{const value=dateFromKey(key);value.setDate(value.getDate()+offset);return dayKey(value)};
 const currentTime=()=>{const now=new Date();return `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`};
@@ -51,7 +54,7 @@ export default function Home(){
  <section className="metrics">
   <Metric label="Food intake" value={summaryFmt(m.intake,false,unitMode)} tone="lime"/><Metric label="Burned (tracker)" value={summaryFmt(m.burned,false,unitMode)} tone="teal" sub={m.burned==null?"Enter today's total below":undefined}/><Metric label="How much you can still eat" value={summaryFmt(m.remaining,false,unitMode)} tone={m.remaining!=null&&m.remaining<0?"warm":"blue"} sub="Burned minus food eaten"/>
  </section>
- <p className="conversionNote">k tokens assume 4,000 J/s of power producing 7,000 tokens/s: 4/7 J per token (6,300 k tokens/kWh), measured on 4×MI350X running DeepSeek V4.1 1017.</p>
+ <p className="conversionNote">M output tokens assume 3.836 J/output token (0.94 M output tokens/kWh), PowerX measured energy running Kimi K3.1 Pro (<a href="https://inferencex.semianalysis.com/infx/inference/kimi-k31-pro" target="_blank" rel="noreferrer">SemiAnalysis InferenceX</a>); productivity time assumes 6 M output tokens/month (30 days).</p>
  <section className="tabStack"><BurnCard date={date} day={day} busy={pending.has("burn")} run={run} unitMode={unitMode}/><DailyNutrition date={date} foods={day?.foods??[]}/><FoodCard date={date} day={day} busy={pending.has("food")||pending.has("duplicate-food")?"food":""} run={run} unitMode={unitMode} allDays={state.days}/><DeltaChart days={state.days} date={date} unitMode={unitMode}/><SpendingChart data={spendingWeek} total={weeklySpend}/><DataCard pending={pending} run={run}/></section>
  </main></div>
 }
